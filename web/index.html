@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniType - Type Checker</title>
+<style>
+:root{
+  --bg:#0b141b; --panel:#0f1b24; --panel2:#122430; --line:#1d3340; --text:#c9d6df; --mut:#6f8796;
+  --teal:#1f8fa3; --teal2:#27b7c9; --err:#ff6b6b; --warn:#f0b84a; --ok:#4fd1a1;
+  --kw:#5bc0eb; --ty:#c792ea; --str:#e6c07b; --num:#f78c6c; --com:#5c7080; --fn:#82aaff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font:13px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.app{display:grid;grid-template-columns:200px 1fr;grid-template-rows:48px 1fr 24px;height:100vh}
+/* sidebar */
+.side{grid-row:1/4;background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;overflow:auto}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;margin:0 4px 14px}
+.logo i{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--teal),var(--teal2));display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff}
+.newbtn{width:100%;padding:9px;border-radius:8px;background:linear-gradient(90deg,#17687a,#1f8fa3);color:#e9fbff;font-weight:600;margin-bottom:16px;border:1px solid #2aa1b5}
+.sec{font-size:10px;letter-spacing:.12em;color:var(--mut);margin:14px 6px 6px}
+.nav{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;color:#9db1bd;width:100%;text-align:left}
+.nav:hover{background:#14303c}.nav.on{background:#17394a;color:#fff}
+.nav b{width:14px;text-align:center;color:var(--teal2);font-weight:400}
+/* top */
+.top{grid-column:2;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.menu{display:flex;gap:16px;color:#9db1bd}.menu span{cursor:default}.menu span:hover{color:#fff}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;width:260px;color:var(--mut)}
+.search input{background:none;border:0;outline:0;color:var(--text);width:100%}
+.run{background:linear-gradient(90deg,#17687a,#27b7c9);color:#fff;font-weight:600;padding:7px 14px;border-radius:7px}
+.pill{padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600}
+.pill.e{background:#4a2326;color:var(--err)}.pill.w{background:#493a17;color:var(--warn)}.pill.ok{background:#16382e;color:var(--ok)}
+/* main */
+.main{grid-column:2;display:grid;grid-template-columns:210px 1fr 46%;min-height:0}
+.ws{background:var(--panel);border-right:1px solid var(--line);padding:12px 8px;overflow:auto}
+.ws h4{font-size:10px;letter-spacing:.12em;color:var(--mut);margin:0 6px 8px}
+.file{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer;color:#a9bcc7;white-space:nowrap}
+.file:hover{background:#14303c}.file.on{background:#1a3948;color:#fff}
+.file em{font-style:normal;font-size:9px;font-weight:700;padding:1px 4px;border-radius:3px;background:#1d3340;color:var(--teal2)}
+.group{margin:10px 0 3px 6px;color:var(--mut);font-size:11px}
+.editorcol{display:flex;flex-direction:column;min-width:0;min-height:0}
+.tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line);overflow:hidden}
+.tab{padding:9px 14px;color:var(--mut);border-right:1px solid var(--line);white-space:nowrap}
+.tab.on{color:#fff;background:var(--bg);box-shadow:inset 0 -2px var(--teal2)}
+.ed{position:relative;flex:1;display:flex;min-height:0;background:var(--bg)}
+.gut{width:48px;padding:14px 8px 14px 0;text-align:right;color:#46606e;font:13px/20px "JetBrains Mono",Consolas,monospace;overflow:hidden;user-select:none;flex:none}
+.gut div{height:20px;position:relative}.gut .e{color:var(--err);font-weight:700}.gut .w{color:var(--warn);font-weight:700}
+.code{position:relative;flex:1;min-width:0}
+.code pre,.code textarea{position:absolute;inset:0;margin:0;padding:14px 12px;font:13px/20px "JetBrains Mono",Consolas,monospace;white-space:pre;tab-size:4;overflow:auto;border:0;background:transparent}
+.code pre{pointer-events:none;color:var(--text)}
+.code textarea{color:transparent;caret-color:#fff;resize:none;outline:0;z-index:2}
+.code textarea::selection{background:#27506055}
+.k{color:var(--kw)}.t{color:var(--ty)}.s{color:var(--str)}.n{color:var(--num)}.c{color:var(--com);font-style:italic}.f{color:var(--fn)}
+.squig{background:linear-gradient(transparent 80%,var(--err) 80%);}
+/* result panel */
+.res{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0}
+.rtabs{display:flex;gap:2px;padding:8px 8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rt{padding:7px 11px;border-radius:7px 7px 0 0;color:var(--mut)}
+.rt.on{background:var(--panel2);color:#fff;box-shadow:inset 0 -2px var(--teal2)}
+.rt small{margin-left:5px;background:#1d3340;border-radius:9px;padding:0 6px;font-size:10px}
+.rbody{flex:1;overflow:auto;padding:12px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px;display:flex;gap:10px;cursor:pointer}
+.card:hover{border-color:var(--teal)}
+.card .ic{font-weight:700;width:16px;flex:none}.card.error .ic{color:var(--err)}.card.warning .ic{color:var(--warn)}
+.card .m{flex:1}.card .p{font-size:11px;color:var(--mut)}
+.good{text-align:center;color:var(--ok);padding:30px 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.stat b{display:block;font-size:17px;color:var(--teal2)}.stat span{font-size:10px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;color:var(--mut);font-weight:600;padding:5px 7px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:5px 7px;border-bottom:1px solid #162a35;font-family:Consolas,monospace}
+.tag{padding:1px 7px;border-radius:5px;font-size:11px;background:#1d3340}
+.tag.kw{color:var(--kw)}.tag.id{color:var(--text)}.tag.int,.tag.float{color:var(--num)}.tag.str,.tag.chr{color:var(--str)}.tag.op{color:var(--ty)}.tag.bool,.tag.none{color:var(--ok)}
+.ty{color:var(--ty)}.inf{color:var(--ok);font-size:10px;margin-left:4px}
+.tree ul{list-style:none;margin-left:14px;border-left:1px dashed #23404f;padding-left:8px}
+.tree>ul{margin-left:0;border:0;padding:0}
+.tree li{margin:1px 0}
+.tree .row{cursor:pointer;display:inline-flex;gap:7px;align-items:center;padding:1px 5px;border-radius:5px;font-family:Consolas,monospace}
+.tree .row:hover{background:#17394a}
+.tree .kd{color:var(--kw)}.tree .lb{color:var(--str)}.tree .tp{color:var(--ty);font-size:11px}
+.arrow{display:inline-block;width:10px;color:var(--mut)}
+.empty{color:var(--mut);text-align:center;padding:30px}
+.status{grid-column:2;background:var(--teal);color:#e8fbff;display:flex;gap:16px;align-items:center;padding:0 12px;font-size:11px}
+.status .sp{margin-left:auto}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:5px}
+@media(max-width:1100px){.main{grid-template-columns:0 1fr 44%}.ws{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="logo"><i>T</i> MiniType</div>
+    <button class="newbtn" onclick="newFile()">+ New File</button>
+    <div class="sec">PIPELINE</div>
+    <button class="nav on" onclick="showTab('diag')"><b>◆</b>Type Checking</button>
+    <button class="nav" onclick="showTab('tokens')"><b>▤</b>Lexical Analysis</button>
+    <button class="nav" onclick="showTab('ast')"><b>⌥</b>Syntax Analysis</button>
+    <button class="nav" onclick="showTab('sym')"><b>▦</b>Symbol Table</button>
+    <button class="nav" onclick="showTab('conv')"><b>⇄</b>Type Conversion</button>
+    <div class="sec">FEATURES</div>
+    <button class="nav"><b>·</b>Variable Declaration</button>
+    <button class="nav"><b>·</b>Type Inference</button>
+    <button class="nav"><b>·</b>Operator Validation</button>
+    <div class="sec">LANGUAGES</div>
+    <button class="nav"><b>·</b>C · C++</button>
+    <button class="nav"><b>·</b>Java · Python</button>
+  </aside>
+
+  <header class="top">
+    <nav class="menu"><span>File</span><span>Edit</span><span>View</span><span>Analyze</span><span>Help</span></nav>
+    <label style="color:var(--mut)">Language
+      <select id="lang" onchange="langChanged()">
+        <option value="cpp">C++</option><option value="c">C</option><option value="java">Java</option><option value="py">Python</option>
+      </select></label>
+    <label style="color:var(--mut)"><input type="checkbox" id="auto" checked> Auto-check</label>
+    <div class="search"><span>⌕</span><input id="q" placeholder="Search diagnostics..." oninput="render()"></div>
+    <span id="topE" class="pill ok">0 errors</span><span id="topW" class="pill w">0 warnings</span>
+    <button class="run" onclick="run()">Check Types ▶</button>
+  </header>
+
+  <div class="main">
+    <div class="ws">
+      <h4>WORKSPACE</h4>
+      <div id="files"></div>
+    </div>
+    <div class="editorcol">
+      <div class="tabs" id="tabs"></div>
+      <div class="ed">
+        <div class="gut" id="gut"></div>
+        <div class="code">
+          <pre id="hl"></pre>
+          <textarea id="src" spellcheck="false" autocomplete="off"></textarea>
+        </div>
+      </div>
+    </div>
+    <section class="res">
+      <div class="rtabs" id="rtabs"></div>
+      <div class="rbody" id="rbody"></div>
+    </section>
+  </div>
+
+  <div class="status"><span><span class="dot" id="dot"></span><span id="stMsg">Ready</span></span><span id="stLang"></span><span class="sp" id="stPos">Ln 1, Col 1</span><span id="stMs"></span></div>
+</div>
+
+<script>
+const SAMPLES = {
+ "hello.c":{lang:"c",code:`#include <stdio.h>
+
+int square(int n) {
+    return n * n;
+}
+
+int main() {
+    int count = 5;
+    float ratio = 2.5;
+    float total = count * ratio;   // int -> float conversion
+    int bad = ratio;               // narrowing warning
+    char *name = "MiniType";
+    int wrong = name * 2;          // invalid operands
+    printf("%d\\n", square(count, 1));
+    return 0;
+}
+`},
+ "main.cpp":{lang:"cpp",code:`#include <iostream>
+using namespace std;
+
+class TextClass {
+public:
+    bool isValid(string text) {
+        if (text == "") return false;
+        return true;
+    }
+};
+
+double average(int a, int b) {
+    return (a + b) / 2.0;
+}
+
+int main() {
+    int x = 10;
+    auto y = x * 1.5;      // type inference -> double
+    string s = "hi";
+    int n = s + 5;         // error: string + int
+    float f = 3.14;
+    int r = 7 % 2.5;       // error: % needs integers
+    int x = 3;             // redeclaration
+    z = 4;                 // undeclared
+    cout << y << endl;
+    return 0;
+}
+`},
+ "Main.java":{lang:"java",code:`public class Main {
+    static int add(int a, int b) {
+        return a + b;
+    }
+
+    public static void main(String[] args) {
+        int a = 5;
+        double d = 2.5;
+        a = d;                    // error: lossy conversion
+        String s = "sum=" + a;    // ok: string concatenation
+        boolean flag = a;         // error: int to boolean
+        var v = 3.0;              // type inference
+        int r = add(1);           // wrong arg count
+        System.out.println(s);
+    }
+}
+`},
+ "app.py":{lang:"py",code:`def square(n: int) -> int:
+    return n * n
+
+def half(x):
+    return x / 2          # return type inferred: float
+
+count = 5                 # inferred int
+ratio = half(count)       # inferred float
+name = "bob"
+total = name + 3          # error: str + int
+if count > 2:
+    result = square(count, 1)   # wrong arg count
+for i in range(count):
+    print(i, ratio)
+`},
+ "clean.cpp":{lang:"cpp",code:`#include <iostream>
+using namespace std;
+
+int factorial(int n) {
+    if (n <= 1) return 1;
+    return n * factorial(n - 1);
+}
+
+int main() {
+    int n = 5;
+    auto result = factorial(n);
+    double avg = (double)result / n;
+    cout << result << " " << avg << endl;
+    return 0;
+}
+`}
+};
+const EXT={c:"C",cpp:"C++",java:"Java",py:"PY"};
+let cur="main.cpp", files={}, data=null, tab="diag", timer=null, untitled=1;
+Object.keys(SAMPLES).forEach(k=>files[k]={...SAMPLES[k]});
+const $=id=>document.getElementById(id), src=$('src');
+
+const KW={c:"if else while for do return break continue int float double char void long short unsigned signed const static sizeof",
+ cpp:"if else while for do return break continue int float double char void long short bool auto string unsigned const static class public private protected using namespace new true false nullptr",
+ java:"if else while for do return break continue int float double char void long short byte boolean String var final static public private protected class new true false null import package",
+ py:"def if elif else while for in return break continue pass import from and or not is True False None"};
+const TYPES="int float double char void long short bool string String boolean var auto byte str list";
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function highlight(code,lang){
+  const kws=new Set(KW[lang].split(' ')), tys=new Set(TYPES.split(' '));
+  const re=lang==='py'?/(#.*)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\b\d+\.?\d*(?:[eE][-+]?\d+)?[fFlL]?\b)|([A-Za-z_]\w*)(\s*\()?/g
+                      :/(\/\/.*|\/\*[\s\S]*?\*\/|^#.*$)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\b\d+\.?\d*(?:[eE][-+]?\d+)?[fFlL]?\b)|([A-Za-z_]\w*)(\s*\()?/gm;
+  let out="",last=0,m;
+  while((m=re.exec(code))){
+    out+=esc(code.slice(last,m.index)); last=re.lastIndex;
+    if(m[1])out+=`<span class="c">${esc(m[1])}</span>`;
+    else if(m[2])out+=`<span class="s">${esc(m[2])}</span>`;
+    else if(m[3])out+=`<span class="n">${m[3]}</span>`;
+    else{const w=m[4];const cls=tys.has(w)?'t':kws.has(w)?'k':m[5]?'f':'';out+=cls?`<span class="${cls}">${w}</span>`:w;out+=m[5]?esc(m[5]):''}
+  }
+  return out+esc(code.slice(last))+"\n";
+}
+function paint(){
+  const lang=$('lang').value;
+  $('hl').innerHTML=highlight(src.value,lang);
+  const n=src.value.split('\n').length, marks={};
+  if(data)data.diagnostics.forEach(d=>{if(marks[d.line]!=='e')marks[d.line]=d.severity==='error'?'e':'w'});
+  let g='';for(let i=1;i<=n;i++)g+=`<div class="${marks[i]||''}" title="${marks[i]?'issue on this line':''}">${i}</div>`;
+  $('gut').innerHTML=g; syncScroll();
+}
+function syncScroll(){$('hl').scrollTop=src.scrollTop;$('hl').scrollLeft=src.scrollLeft;$('gut').scrollTop=src.scrollTop}
+src.addEventListener('scroll',syncScroll);
+src.addEventListener('input',()=>{files[cur].code=src.value;paint();if($('auto').checked){clearTimeout(timer);timer=setTimeout(run,450)}});
+src.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=src.selectionStart;src.setRangeText('    ',s,src.selectionEnd,'end');src.dispatchEvent(new Event('input'))}
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}});
+function updatePos(){const t=src.value.slice(0,src.selectionStart).split('\n');$('stPos').textContent=`Ln ${t.length}, Col ${t[t.length-1].length+1}`}
+['keyup','click'].forEach(ev=>src.addEventListener(ev,updatePos));
+
+function renderFiles(){
+  $('files').innerHTML='<div class="group">▾ project</div>'+Object.keys(files).map(f=>`<div class="file ${f===cur?'on':''}" onclick="openFile('${f}')"><em>${EXT[files[f].lang]}</em>${f}</div>`).join('');
+  $('tabs').innerHTML=`<div class="tab on">${cur}</div>`;
+}
+function openFile(f){cur=f;src.value=files[f].code;$('lang').value=files[f].lang;data=null;renderFiles();paint();run()}
+function newFile(){const l=$('lang').value;const ext={c:'c',cpp:'cpp',java:'java',py:'py'}[l];const n=`untitled-${untitled++}.${ext}`;files[n]={lang:l,code:''};openFile(n)}
+function langChanged(){files[cur].lang=$('lang').value;renderFiles();run()}
+
+async function run(){
+  const lang=$('lang').value;
+  $('stMsg').textContent='Analyzing...';
+  try{
+    const r=await fetch('/api/analyze?lang='+lang,{method:'POST',body:src.value});
+    data=await r.json(); $('dot').style.background='#fff';
+  }catch(e){
+    data=null;$('rbody').innerHTML=`<div class="empty">Backend not reachable.<br>Run <b>./minitype --serve</b> and open <b>http://localhost:8080</b></div>`;
+    $('stMsg').textContent='Backend offline';$('dot').style.background='#ff6b6b';return;
+  }
+  render(); paint();
+}
+const TABS=[['diag','Diagnostics'],['tokens','Tokens'],['ast','Syntax Tree'],['sym','Symbol Table'],['conv','Conversions']];
+function showTab(t){tab=t;document.querySelectorAll('.nav').forEach(n=>n.classList.remove('on'));render()}
+function render(){
+  if(!data)return;
+  const s=data.stats, cnt={diag:data.diagnostics.length,tokens:data.tokens.length,ast:s.nodes,sym:data.symbols.length,conv:data.conversions.length};
+  $('rtabs').innerHTML=TABS.map(([k,l])=>`<button class="rt ${k===tab?'on':''}" onclick="showTab('${k}')">${l}<small>${cnt[k]}</small></button>`).join('');
+  $('topE').textContent=s.errors+(s.errors===1?' error':' errors');$('topE').className='pill '+(s.errors?'e':'ok');
+  $('topW').textContent=s.warnings+(s.warnings===1?' warning':' warnings');
+  $('stMsg').textContent=s.errors?`${s.errors} error(s), ${s.warnings} warning(s)`:'Type check passed';
+  $('stLang').textContent=s.language;$('stMs').textContent=`${s.ms} ms · ${s.tokens} tokens · ${s.nodes} nodes`;
+  const q=$('q').value.toLowerCase(); let h='';
+  if(tab==='diag'){
+    h=`<div class="stats"><div class="stat"><b>${s.errors}</b><span>ERRORS</span></div><div class="stat"><b>${s.warnings}</b><span>WARNINGS</span></div><div class="stat"><b>${s.symbols}</b><span>SYMBOLS</span></div><div class="stat"><b>${s.conversions}</b><span>CONVERSIONS</span></div></div>`;
+    const ds=data.diagnostics.filter(d=>d.message.toLowerCase().includes(q));
+    h+=ds.length?ds.map(d=>`<div class="card ${d.severity}" onclick="goLine(${d.line},${d.col})"><div class="ic">${d.severity==='error'?'✖':'▲'}</div><div class="m">${esc(d.message)}<div class="p">${d.phase} analysis · line ${d.line}, col ${d.col}</div></div></div>`).join(''):`<div class="good">✔ No issues found</div>`;
+  }else if(tab==='tokens'){
+    h=`<table><tr><th>#</th><th>Kind</th><th>Lexeme</th><th>Line:Col</th></tr>`+data.tokens.filter(t=>!q||t.text.toLowerCase().includes(q)||t.kind.includes(q)).map((t,i)=>`<tr><td>${i+1}</td><td><span class="tag ${t.kind}">${t.kind}</span></td><td>${esc(t.text)}</td><td>${t.line}:${t.col}</td></tr>`).join('')+'</table>';
+  }else if(tab==='sym'){
+    h=data.symbols.length?`<table><tr><th>Name</th><th>Type</th><th>Kind</th><th>Scope</th><th>Line</th><th>Uses</th></tr>`+data.symbols.filter(x=>!q||x.name.toLowerCase().includes(q)).map(x=>`<tr onclick="goLine(${x.line},1)" style="cursor:pointer"><td>${esc(x.name)}</td><td class="ty">${esc(x.type)}${x.inferred?'<span class="inf">inferred</span>':''}</td><td>${x.param?'param':x.kind}</td><td style="padding-left:${7+x.level*10}px">${esc(x.scope)}</td><td>${x.line}</td><td>${x.uses}</td></tr>`).join('')+'</table>':'<div class="empty">No symbols</div>';
+  }else if(tab==='conv'){
+    h=data.conversions.length?`<table><tr><th>Line</th><th>From</th><th></th><th>To</th><th>Kind</th><th>Reason</th></tr>`+data.conversions.map(c=>`<tr onclick="goLine(${c.line},1)" style="cursor:pointer"><td>${c.line}</td><td class="ty">${c.from}</td><td>→</td><td class="ty">${c.to}</td><td>${c.kind}</td><td style="font-family:inherit">${esc(c.note)}</td></tr>`).join('')+'</table>':'<div class="empty">No type conversions</div>';
+  }else if(tab==='ast'){
+    h='<div class="tree">'+tree(data.ast,0)+'</div>';
+  }
+  $('rbody').innerHTML=h;
+}
+function tree(n,d){
+  const has=n.children.length, open=d<4;
+  return `<ul><li><span class="row" onclick="toggle(this);goLine(${n.line},1)"><span class="arrow">${has?(open?'▾':'▸'):''}</span><span class="kd">${n.kind}</span>${n.label&&n.label!==n.kind?`<span class="lb">${esc(n.label)}</span>`:''}${n.type?`<span class="tp">: ${esc(n.type)}</span>`:''}</span>${has?`<div style="display:${open?'block':'none'}">${n.children.map(c=>tree(c,d+1)).join('')}</div>`:''}</li></ul>`;
+}
+function toggle(el){const dv=el.parentElement.querySelector(':scope>div');if(!dv)return;const o=dv.style.display==='none';dv.style.display=o?'block':'none';el.querySelector('.arrow').textContent=o?'▾':'▸'}
+function goLine(l,c){
+  const lines=src.value.split('\n');let pos=0;for(let i=0;i<l-1&&i<lines.length;i++)pos+=lines[i].length+1;
+  src.focus();src.setSelectionRange(pos,pos+(lines[l-1]||'').length);src.scrollTop=Math.max(0,(l-6)*20);syncScroll();updatePos();
+}
+openFile(cur);
+</script>
+</body>
+</html>

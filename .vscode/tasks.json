@@ -1,0 +1,30 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build MiniType",
+      "type": "shell",
+      "command": "g++",
+      "args": ["-std=c++17", "-O2", "-o", "minitype", "minitype.cpp"],
+      "windows": {
+        "command": "g++",
+        "args": ["-std=c++17", "-O2", "-o", "minitype.exe", "minitype.cpp", "-lws2_32"]
+      },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Run MiniType (server)",
+      "type": "shell",
+      "command": "./minitype --serve 8080",
+      "windows": { "command": ".\\minitype.exe --serve 8080" },
+      "dependsOn": "Build MiniType",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "^$" },
+        "background": { "activeOnStart": true, "beginsPattern": "^$", "endsPattern": "MiniType running" }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    }
+  ]
+}
