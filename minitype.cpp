@@ -8,7 +8,7 @@
 //
 //  Usage:   ./minitype --serve [port]            (web UI + REST backend)
 //           ./minitype --file prog.cpp [--lang c|cpp|java|py]   (JSON to stdout)
-// ==========================================================================
+// =========================================================================
 #include <bits/stdc++.h>
 #ifdef _WIN32
 #include <winsock2.h>
